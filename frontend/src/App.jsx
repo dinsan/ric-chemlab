@@ -4,6 +4,10 @@ import { useLab } from "./useLab.js";
 
 const AMOUNTS = [{ label: "Drop", n: 80 }, { label: "Beaker", n: 500 }, { label: "Flood", n: 1200 }];
 const PRESETS = [
+  { name: "Rain water test", desc: "Check pH, minerals & clarity", clear: true, pours: [["rain", 500]] },
+  { name: "River water test", desc: "Sediment & dissolved hardness", clear: true, pours: [["river", 500]] },
+  { name: "Salt water test", desc: "High conductivity & hardness", clear: true, pours: [["nacl", 500]] },
+  { name: "Sea water test", desc: "Compare against river water", clear: true, pours: [["seawater", 500]] },
   { name: "Neutralise", desc: "Water · HCl · NaOH", pours: [["water", 500], ["hcl", 300], ["naoh", 300]] },
   { name: "Precipitate", desc: "CuSO₄ · NaOH", pours: [["cuso4", 400], ["naoh", 400]] },
   { name: "Oil & water", desc: "Immiscible layers", pours: [["water", 600], ["oil", 300]] },
@@ -61,6 +65,11 @@ export default function App() {
     setLog((items) => [{ text: `Added ${label || species} (${amount})`, time: formatTime(elapsed) }, ...items].slice(0, 8));
   };
   const runPreset = (preset) => {
+    if (preset.clear) {
+      send({ type: "clear" });
+      setElapsed(0);
+      setLog([]);
+    }
     const ids = Object.fromEntries(init.species.map((s) => [s.key, s.id]));
     preset.pours.forEach(([key, amount], i) => setTimeout(() => {
       const species = init.species.find((s) => s.key === key);
@@ -72,7 +81,7 @@ export default function App() {
     setLog((items) => [{ text: "Undid last pour", time: formatTime(elapsed) }, ...items].slice(0, 8));
   };
   const exportExperiment = () => {
-    const data = { elapsed, temperature: stats?.temp, ph, particles: total, reactions: stats?.reactions, log };
+    const data = { elapsed, temperature: stats?.temp, ph, conductivity: stats?.conductivity, hardness: stats?.hardness, turbidity: stats?.turbidity, particles: total, reactions: stats?.reactions, log };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = "chemlab-experiment.json"; link.click(); URL.revokeObjectURL(url);
   };
@@ -143,6 +152,9 @@ export default function App() {
           <div className="readings">
             <div><small>pH · {phLabel}</small><strong style={{ color: phCss }}>{ph == null ? "–" : ph.toFixed(1)}</strong></div>
             <div><small>Temperature</small><strong>{stats ? stats.temp.toFixed(1) : "–"} °C</strong></div>
+            <div><small>Conductivity</small><strong>{stats?.conductivity == null ? "–" : `${stats.conductivity.toLocaleString()} μS/cm`}</strong></div>
+            <div><small>Hardness</small><strong>{stats?.hardness == null ? "–" : `${stats.hardness.toFixed(1)} mg/L`}</strong></div>
+            <div><small>Turbidity</small><strong>{stats?.turbidity == null ? "–" : `${stats.turbidity.toFixed(1)} NTU`}</strong></div>
             <div><small>Particles</small><strong>{total}</strong></div>
             <div><small>Reactions</small><strong>{stats?.reactions ?? 0}</strong></div>
             <div><small>Density</small><strong>{stats?.compression ?? "–"}</strong></div>

@@ -283,6 +283,7 @@ class Lab:
         sp = self.eng.species()
         counts = {int(k): int(v) for k, v in zip(*np.unique(sp, return_counts=True))}
         ph = chem.solution_ph(counts)
+        quality = chem.water_quality(counts)
         return dict(type="stats", particles=int(self.eng.count), counts=counts, ph=ph, temp=round(self.temp, 1),
                     target=self.target, reactions=self.total_reactions, active=self.recent, speed=self.speed, fps=round(fps, 1),
-                    compression=round(float(self.eng.density_ratio()), 3))
+                    compression=round(float(self.eng.density_ratio()), 3), **quality)

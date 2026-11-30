@@ -13,8 +13,8 @@ SPECIES = [
          note="Strong acid. Low pH."),
     dict(id=2, key="naoh", name="Sodium hydroxide", formula="NaOH", color="#c7a0ff", ph=13.0, gravity=1.05, viscosity=1.2, addable=True,
          note="Strong base. High pH."),
-    dict(id=3, key="nacl", name="Salt water", formula="NaCl(aq)", color="#7fd6e8", ph=7.0, gravity=1.03, viscosity=1.0, addable=False,
-         note="Product of neutralisation."),
+    dict(id=3, key="nacl", name="Salt water", formula="NaCl(aq)", color="#7fd6e8", ph=7.0, gravity=1.03, viscosity=1.0, conductivity=5000.0, hardness=650.0, turbidity=1.0, addable=True,
+         note="Saline solution. High conductivity and hardness."),
     dict(id=4, key="cuso4", name="Copper(II) sulfate", formula="CuSO4", color="#1f5fd1", ph=4.5, gravity=1.08, viscosity=1.0, addable=True,
          note="Deep blue, slightly acidic solution."),
     dict(id=5, key="cuoh2", name="Copper(II) hydroxide", formula="Cu(OH)2", color="#8fd0f5", ph=7.0, gravity=2.2, viscosity=2.5, addable=False,
@@ -25,6 +25,16 @@ SPECIES = [
          note="Does not mix; floats on top."),
     dict(id=8, key="cucl2", name="Copper(II) chloride", formula="CuCl2", color="#22a98a", ph=4.0, gravity=1.07, viscosity=1.0, addable=False,
          note="Green-blue solution."),
+    dict(id=9, key="distilled", name="Distilled water", formula="H2O", color="#d7edff", ph=7.0, gravity=1.0, viscosity=1.0, conductivity=5.0, hardness=0.0, turbidity=0.0, addable=True,
+         note="Very pure water with almost no dissolved minerals."),
+    dict(id=10, key="rain", name="Rain water", formula="H2O + traces", color="#87cbe8", ph=5.6, gravity=1.0, viscosity=1.0, conductivity=20.0, hardness=2.0, turbidity=1.0, addable=True,
+         note="Typically slightly acidic from dissolved atmospheric gases."),
+    dict(id=11, key="river", name="River water", formula="H2O + minerals", color="#62a98b", ph=7.2, gravity=1.01, viscosity=1.1, conductivity=180.0, hardness=80.0, turbidity=12.0, addable=True,
+         note="Natural water with sediment and dissolved minerals."),
+    dict(id=12, key="mineral", name="Mineral water", formula="H2O + Ca/Mg", color="#75bfc1", ph=7.8, gravity=1.02, viscosity=1.0, conductivity=420.0, hardness=180.0, turbidity=0.5, addable=True,
+         note="Clear water with naturally dissolved calcium and magnesium."),
+    dict(id=13, key="seawater", name="Sea water", formula="H2O + NaCl", color="#2d91a8", ph=8.1, gravity=1.025, viscosity=1.1, conductivity=53000.0, hardness=650.0, turbidity=3.0, addable=True,
+         note="Saline seawater with high conductivity and mineral hardness."),
 ]
 S = {s["key"]: s["id"] for s in SPECIES}
 AQUEOUS = {s["id"] for s in SPECIES if s["key"] not in ("oil", "cuoh2")}
@@ -57,3 +67,16 @@ def solution_ph(counts: dict) -> float | None:
     if abs(net) < 1e-7:
         return 7.0
     return -math.log10(net) if net > 0 else 14 + math.log10(-net)
+
+
+def water_quality(counts: dict) -> dict:
+    """Estimate simple water-test readings as particle-count-weighted averages."""
+    by_id = {s["id"]: s for s in SPECIES}
+    total = sum(c for sid, c in counts.items() if sid in AQUEOUS)
+    if total == 0:
+        return dict(conductivity=None, hardness=None, turbidity=None)
+
+    conductivity = sum(c * by_id.get(sid, {}).get("conductivity", 150.0) for sid, c in counts.items() if sid in AQUEOUS) / total
+    hardness = sum(c * by_id.get(sid, {}).get("hardness", 30.0) for sid, c in counts.items() if sid in AQUEOUS) / total
+    turbidity = sum(c * by_id.get(sid, {}).get("turbidity", 1.0) for sid, c in counts.items() if sid in AQUEOUS) / total
+    return dict(conductivity=round(conductivity, 1), hardness=round(hardness, 1), turbidity=round(turbidity, 1))
