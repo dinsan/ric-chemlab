@@ -43,6 +43,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 6px;
 .row button { padding: 7px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .row button:hover { border-color: var(--accent); }
 .row .danger { color: var(--danger); }
+.file-input { display: none; }
+.file-message { color: var(--ink-2); font-size: 12px; line-height: 1.4; margin: 8px 0 0; }
 
 .readings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .readings div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }

@@ -23,7 +23,11 @@ export default function App() {
   const [speed, setSpeed] = useState(1);
   const [elapsed, setElapsed] = useState(0);
   const [log, setLog] = useState([]);
+  const [pours, setPours] = useState([]);
+  const [fileMessage, setFileMessage] = useState("");
   const sceneRef = useRef(null);
+  const loadInputRef = useRef(null);
+  const pourTimersRef = useRef([]);
 
   useEffect(() => {
     if (paused) return undefined;
@@ -45,6 +49,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [send]);
 
+  useEffect(() => () => pourTimersRef.current.forEach(clearTimeout), []);
+
   if (!init) {
     return (
       <div className="boot">
@@ -62,23 +68,91 @@ export default function App() {
 
   const addSpecies = (species, amount, label) => {
     send({ type: "add", species, amount });
+    const reagent = init.species.find((s) => s.id === species);
+    if (reagent?.addable) setPours((items) => [...items, { key: reagent.key, amount }]);
     setLog((items) => [{ text: `Added ${label || species} (${amount})`, time: formatTime(elapsed) }, ...items].slice(0, 8));
   };
+  const cancelScheduledPours = () => {
+    pourTimersRef.current.forEach(clearTimeout);
+    pourTimersRef.current = [];
+  };
   const runPreset = (preset) => {
+    cancelScheduledPours();
     if (preset.clear) {
       send({ type: "clear" });
       setElapsed(0);
       setLog([]);
+      setPours([]);
     }
     const ids = Object.fromEntries(init.species.map((s) => [s.key, s.id]));
-    preset.pours.forEach(([key, amount], i) => setTimeout(() => {
+    pourTimersRef.current = preset.pours.map(([key, amount], i) => setTimeout(() => {
       const species = init.species.find((s) => s.key === key);
       if (species) addSpecies(ids[key], amount, species.name);
     }, i * 220));
   };
   const undo = () => {
     send({ type: "undo" });
+    setPours((items) => items.slice(0, -1));
     setLog((items) => [{ text: "Undid last pour", time: formatTime(elapsed) }, ...items].slice(0, 8));
+  };
+  const saveExperiment = () => {
+    const experiment = {
+      format: "chemlab-experiment",
+      version: 1,
+      savedAt: new Date().toISOString(),
+      pours,
+      controls: { stir, heat, speed, view, paused },
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(experiment, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "chemlab-experiment.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setFileMessage("Experiment recipe saved. Loading it will replay the pours from the beginning.");
+  };
+  const loadExperiment = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const experiment = JSON.parse(await file.text());
+      const available = new Set(init.species.filter((s) => s.addable).map((s) => s.key));
+      const validNumber = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+      const controls = experiment?.controls;
+      if (experiment?.format !== "chemlab-experiment" || experiment.version !== 1 ||
+          !Array.isArray(experiment.pours) || experiment.pours.length > 128 ||
+          !experiment.pours.every((pour) => available.has(pour?.key) && Number.isInteger(pour.amount) && pour.amount >= 1 && pour.amount <= 1500) ||
+          !controls || !validNumber(controls.stir, 0, 1) || !validNumber(controls.heat, 10, 80) ||
+          !validNumber(controls.speed, 0.25, 3) || !["natural", "ph"].includes(controls.view) ||
+          typeof controls.paused !== "boolean") {
+        throw new Error("This file is not a valid ChemLab experiment.");
+      }
+
+      cancelScheduledPours();
+      send({ type: "clear" });
+      setPours([]);
+      setLog([]);
+      setElapsed(0);
+      setStir(controls.stir);
+      setHeat(controls.heat);
+      setSpeed(controls.speed);
+      setView(controls.view);
+      setPaused(controls.paused);
+      send({ type: "stir", value: controls.stir });
+      send({ type: "heat", value: controls.heat });
+      send({ type: "speed", value: controls.speed });
+      send({ type: "pause", value: controls.paused });
+
+      const ids = Object.fromEntries(init.species.map((s) => [s.key, s.id]));
+      pourTimersRef.current = experiment.pours.map((pour, i) => setTimeout(() => {
+        const species = init.species.find((s) => s.key === pour.key);
+        if (species) addSpecies(ids[pour.key], pour.amount, species.name);
+      }, i * 220));
+      setFileMessage(`Loaded ${file.name}; replaying ${experiment.pours.length} pour${experiment.pours.length === 1 ? "" : "s"}.`);
+    } catch (error) {
+      setFileMessage(error instanceof Error ? error.message : "Could not load this experiment file.");
+    }
   };
   const exportExperiment = () => {
     const data = { elapsed, temperature: stats?.temp, ph, conductivity: stats?.conductivity, hardness: stats?.hardness, turbidity: stats?.turbidity, particles: total, reactions: stats?.reactions, log };
@@ -126,6 +200,17 @@ export default function App() {
         </section>
 
         <section>
+          <h2>Save or load experiment</h2>
+          <div className="row">
+            <button onClick={saveExperiment}>Save recipe</button>
+            <button onClick={() => loadInputRef.current?.click()}>Load recipe</button>
+            <input ref={loadInputRef} className="file-input" type="file" accept=".json,application/json" onChange={loadExperiment} />
+          </div>
+          <p className="hint">Recipes save pours and bench settings, then replay them from the start when loaded.</p>
+          {fileMessage && <p className="file-message" role="status">{fileMessage}</p>}
+        </section>
+
+        <section>
           <h2>Bench controls</h2>
           <label>Stirring <output>{Math.round(stir * 100)}%</output>
             <input type="range" min="0" max="1" step="0.05" value={stir} onChange={(e) => { const v = +e.target.value; setStir(v); send({ type: "stir", value: v }); }} />
@@ -143,7 +228,7 @@ export default function App() {
             <button onClick={screenshot}>Snapshot</button>
             <button onClick={exportExperiment}>Export</button>
             <button onClick={() => document.documentElement.requestFullscreen?.()}>Fullscreen</button>
-            <button className="danger" onClick={() => { send({ type: "clear" }); setHeat(25); setElapsed(0); setLog([]); }}>Empty beaker</button>
+            <button className="danger" onClick={() => { cancelScheduledPours(); send({ type: "clear" }); setHeat(25); setElapsed(0); setLog([]); setPours([]); }}>Empty beaker</button>
           </div>
         </section>
 
