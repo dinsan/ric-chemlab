@@ -35,9 +35,13 @@ SPECIES = [
          note="Clear water with naturally dissolved calcium and magnesium."),
     dict(id=13, key="seawater", name="Sea water", formula="H2O + NaCl", color="#2d91a8", ph=8.1, gravity=1.025, viscosity=1.1, conductivity=53000.0, hardness=650.0, turbidity=3.0, addable=True,
          note="Saline seawater with high conductivity and mineral hardness."),
+    dict(id=14, key="bicarbonate", name="Baking soda", formula="NaHCO3", color="#e8e4d8", ph=8.3, gravity=1.05, viscosity=1.0, addable=True,
+         note="Sodium bicarbonate. Add acid to release carbon dioxide bubbles."),
+    dict(id=15, key="co2", name="Carbon dioxide", formula="CO2(g)", color="#d8f6ff", ph=7.0, gravity=-0.7, viscosity=0.15, addable=False, gas=True,
+         note="Gas bubbles rise through the liquid."),
 ]
 S = {s["key"]: s["id"] for s in SPECIES}
-AQUEOUS = {s["id"] for s in SPECIES if s["key"] not in ("oil", "cuoh2")}
+AQUEOUS = {s["id"] for s in SPECIES if s["key"] not in ("oil", "cuoh2", "co2")}
 
 # a + b -> ra + rb. prob = chance per touching pair per step. heat = degrees C added per event.
 REACTIONS = [
@@ -47,6 +51,8 @@ REACTIONS = [
          equation="CuSO4 + 2 NaOH -> Cu(OH)2 + Na2SO4", name="Precipitation (blue solid forms)"),
     dict(a=S["cuoh2"], b=S["hcl"], ra=S["cucl2"], rb=S["water"], prob=0.20, heat=0.003,
          equation="Cu(OH)2 + 2 HCl -> CuCl2 + 2 H2O", name="Precipitate dissolves in acid"),
+    dict(a=S["hcl"], b=S["bicarbonate"], ra=S["nacl"], rb=S["co2"], prob=0.35, heat=0.002,
+         equation="HCl + NaHCO3 -> NaCl + H2O + CO2(g)", name="Fizzing (carbon dioxide released)"),
 ]
 
 

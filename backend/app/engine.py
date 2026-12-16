@@ -31,6 +31,7 @@ class CppEngine:
         L.fluid_destroy.argtypes = [p]
         L.fluid_clear.argtypes = [p]
         L.fluid_count.restype = i;             L.fluid_count.argtypes = [p]
+        L.fluid_remove_particle.argtypes = [p, i]
         L.fluid_add.restype = i;               L.fluid_add.argtypes = [p, i, i, f, f, f, f, f]
         L.fluid_set_species.argtypes = [p, i, f, f]
         L.fluid_clear_reactions.argtypes = [p]
@@ -53,6 +54,7 @@ class CppEngine:
     @property
     def count(self): return self.L.fluid_count(self.h)
     def clear(self): self.L.fluid_clear(self.h)
+    def remove_particle(self, index): self.L.fluid_remove_particle(self.h, index)
     def add(self, sp, n, cx, cy, cz, radius, vy=-0.5): return self.L.fluid_add(self.h, sp, n, cx, cy, cz, radius, vy)
     def set_species(self, i, g, v): self.L.fluid_set_species(self.h, i, g, v)
     def clear_reactions(self): self.L.fluid_clear_reactions(self.h)
@@ -94,6 +96,15 @@ class NumpyEngine:
     @property
     def count(self): return len(self.pos)
     def clear(self): self.pos = self.pos[:0]; self.vel = self.vel[:0]; self.sp = self.sp[:0]
+    def remove_particle(self, index):
+        last = self.count - 1
+        if index != last:
+            self.pos[index] = self.pos[last]
+            self.vel[index] = self.vel[last]
+            self.sp[index] = self.sp[last]
+        self.pos = self.pos[:-1]
+        self.vel = self.vel[:-1]
+        self.sp = self.sp[:-1]
     def set_species(self, i, g, v): self.grav[i] = g; self.visc[i] = v
     def clear_reactions(self): self.rx = {}
     def add_reaction(self, a, b, ra, rb, p): self.rx[(a, b)] = (ra, rb, p); self.rx[(b, a)] = (rb, ra, p)
@@ -200,6 +211,7 @@ class Lab:
 
     SUBSTEPS = 3
     DT = 0.005
+    GAS_SPECIES = {s["id"] for s in chem.SPECIES if s.get("gas")}
 
     def __init__(self, force_python=False):
         self.eng = make_engine(force_python)
@@ -270,6 +282,13 @@ class Lab:
             ev += self.eng.step(dt, self.stir, self.temp)
         self.recent = ev
         self.total_reactions += ev
+        # Gas products leave the simulation when they reach the beaker rim.
+        if self.eng.count and self.GAS_SPECIES:
+            pos = self.eng.positions()
+            gas = np.isin(self.eng.species(), tuple(self.GAS_SPECIES))
+            escaped = gas & (pos[:, 1] >= HEIGHT)
+            for index in np.flatnonzero(escaped)[::-1]:
+                self.eng.remove_particle(int(index))
         heat = sum(r["heat"] for r in chem.REACTIONS) / len(chem.REACTIONS)
         self.temp += (self.target - self.temp) * 0.01 + ev * heat
         self.temp = float(max(5, min(95, self.temp)))

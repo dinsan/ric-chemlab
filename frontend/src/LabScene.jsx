@@ -25,6 +25,14 @@ void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = dot(p,p); if(d>1.0) disca
   float diff = max(dot(n,L),0.0)*.55+.45;
   float spec = pow(max(dot(reflect(-L,n),vec3(0,0,1)),0.0),28.0)*.45;
   gl_FragColor = vec4(vColor*diff+spec,1.0); }`;
+const BUBBLE_VERT = `
+uniform float uScale; uniform float uSize;
+void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0);
+  gl_PointSize = uSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`;
+const BUBBLE_FRAG = `
+void main(){ vec2 p = gl_PointCoord*2.0-1.0; float d = dot(p,p); if(d>1.0) discard;
+  float rim = smoothstep(.72,.94,d); float shine = exp(-dot(p-vec2(-.3,.35),p-vec2(-.3,.35))*32.0);
+  gl_FragColor = vec4(vec3(.62,.9,1.0) + shine*.35, .18 + rim*.48 + shine*.28); }`;
 
 export default function LabScene({ frameRef, init, viewMode, stir }) {
   const mount = useRef(null);
@@ -88,13 +96,25 @@ export default function LabScene({ frameRef, init, viewMode, stir }) {
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uScale: { value: 500 }, uSize: { value: spacing * 1.35 } } });
     const points = new THREE.Points(geo, mat); points.frustumCulled = false; scene.add(points);
 
+    const bubbleGeo = new THREE.BufferGeometry();
+    const bubblePos = new THREE.BufferAttribute(new Float32Array(MAXP * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    bubbleGeo.setAttribute("position", bubblePos); bubbleGeo.setDrawRange(0, 0);
+    const bubbleMat = new THREE.ShaderMaterial({
+      vertexShader: BUBBLE_VERT, fragmentShader: BUBBLE_FRAG,
+      uniforms: { uScale: { value: 500 }, uSize: { value: spacing * 2.2 } },
+      transparent: true, depthWrite: false,
+    });
+    const bubbles = new THREE.Points(bubbleGeo, bubbleMat); bubbles.frustumCulled = false; bubbles.renderOrder = 1; scene.add(bubbles);
+    const gasId = init.species.find((s) => s.key === "co2")?.id;
+
     const natural = init.species.map((s) => new THREE.Color(s.color));
     const indicator = init.species.map((s) => phColor(s.ph));
 
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
-      mat.uniforms.uScale.value = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const scale = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      mat.uniforms.uScale.value = scale; bubbleMat.uniforms.uScale.value = scale;
     };
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
 
@@ -106,10 +126,21 @@ export default function LabScene({ frameRef, init, viewMode, stir }) {
       if (f.version !== seen || live.current.lastMode !== live.current.viewMode) {
         seen = f.version; live.current.lastMode = live.current.viewMode;
         const pal = live.current.viewMode === "ph" ? indicator : natural;
-        posAttr.array.set(f.pos); posAttr.needsUpdate = true;
-        const c = colAttr.array;
-        for (let i = 0; i < f.n; i++) { const col = pal[f.sp[i]] || natural[0]; c[3 * i] = col.r; c[3 * i + 1] = col.g; c[3 * i + 2] = col.b; }
-        colAttr.needsUpdate = true; geo.setDrawRange(0, f.n);
+        const c = colAttr.array, liquid = posAttr.array, gas = bubblePos.array;
+        let liquidCount = 0, gasCount = 0;
+        for (let i = 0; i < f.n; i++) {
+          if (f.sp[i] === gasId) {
+            gas.set(f.pos.subarray(i * 3, i * 3 + 3), gasCount * 3);
+            gasCount++;
+          } else {
+            liquid.set(f.pos.subarray(i * 3, i * 3 + 3), liquidCount * 3);
+            const col = pal[f.sp[i]] || natural[0];
+            c[3 * liquidCount] = col.r; c[3 * liquidCount + 1] = col.g; c[3 * liquidCount + 2] = col.b;
+            liquidCount++;
+          }
+        }
+        posAttr.needsUpdate = true; colAttr.needsUpdate = true; geo.setDrawRange(0, liquidCount);
+        bubblePos.needsUpdate = true; bubbleGeo.setDrawRange(0, gasCount);
       }
       rod.rotation.y += live.current.stir * 7 * dt;
       controls.update();

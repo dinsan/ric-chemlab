@@ -8,6 +8,7 @@ const PRESETS = [
   { name: "River water test", desc: "Sediment & dissolved hardness", clear: true, pours: [["river", 500]] },
   { name: "Salt water test", desc: "High conductivity & hardness", clear: true, pours: [["nacl", 500]] },
   { name: "Sea water test", desc: "Compare against river water", clear: true, pours: [["seawater", 500]] },
+  { name: "Fizzing reaction", desc: "Baking soda + acid releases CO2", clear: true, pours: [["water", 500], ["bicarbonate", 300], ["hcl", 300]] },
   { name: "Neutralise", desc: "Water · HCl · NaOH", pours: [["water", 500], ["hcl", 300], ["naoh", 300]] },
   { name: "Precipitate", desc: "CuSO₄ · NaOH", pours: [["cuso4", 400], ["naoh", 400]] },
   { name: "Oil & water", desc: "Immiscible layers", pours: [["water", 600], ["oil", 300]] },
@@ -267,7 +268,7 @@ export default function App() {
           <ul className="rx">
             {init.reactions.map((r, i) => (<li key={i}><b>{r.name}</b><code>{r.equation}</code></li>))}
           </ul>
-          <p className="hint">Drag to orbit, scroll to zoom. Heating speeds up reactions and thins the liquid.</p>
+          <p className="hint">Drag to orbit, scroll to zoom. Heating speeds up reactions and thins the liquid. CO2 bubbles rise and escape at the rim.</p>
         </section>
       </aside>
     </div>

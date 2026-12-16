@@ -34,6 +34,7 @@ Windows: run the commands inside the scripts by hand (`g++ ... -o cpp/build/flui
 
 - Water + HCl + NaOH: neutralisation, pH moves towards 7, the mixture warms up.
 - Copper sulfate + NaOH: blue Cu(OH)2 precipitate forms and sinks. Add HCl and it dissolves into green CuCl2.
+- Baking soda + HCl: carbon dioxide bubbles rise through the liquid and escape at the beaker rim.
 - Oil on water: oil does not mix and floats.
 - Stir and heat: heat speeds reactions up and thins the liquid.
 
@@ -55,7 +56,7 @@ cd backend && python3 smoke_test.py
 
 ## Ideas for next steps
 
-- Real thermodynamics (reaction enthalpies, concentrations in mol/L), gas bubbles for CO2.
+- Real thermodynamics (reaction enthalpies and concentrations in mol/L).
 - Surface tension and a proper liquid surface mesh (marching cubes) instead of spheres.
 - More vessels (flask, test tubes), pouring by tilting, save/load experiments, multi-user rooms.
 - OpenMP or GPU compute for 50k+ particles.

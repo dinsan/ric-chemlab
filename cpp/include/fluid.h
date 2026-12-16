@@ -10,6 +10,7 @@ FLUID_API void*  fluid_create(int max_particles, float container_radius, float c
 FLUID_API void   fluid_destroy(void* sim);
 FLUID_API void   fluid_clear(void* sim);
 FLUID_API int    fluid_count(void* sim);
+FLUID_API void   fluid_remove_particle(void* sim, int index);
 // Spawn up to n particles of `species` on a lattice disc (radius) starting at (cx,cy,cz), stacking upward.
 FLUID_API int    fluid_add(void* sim, int species, int n, float cx, float cy, float cz, float radius, float vy);
 FLUID_API void   fluid_set_species(void* sim, int id, float gravity_scale, float viscosity_scale);

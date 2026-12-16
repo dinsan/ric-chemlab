@@ -208,6 +208,18 @@ FLUID_API void* fluid_create(int mp, float r, float h) { return new Sim(mp, r, h
 FLUID_API void  fluid_destroy(void* s) { delete static_cast<Sim*>(s); }
 FLUID_API void  fluid_clear(void* s) { static_cast<Sim*>(s)->n = 0; }
 FLUID_API int   fluid_count(void* s) { return static_cast<Sim*>(s)->n; }
+FLUID_API void fluid_remove_particle(void* s, int index) {
+    auto* m = static_cast<Sim*>(s);
+    if (index < 0 || index >= m->n) return;
+    int last = --m->n;
+    if (index != last) {
+        for (int axis = 0; axis < 3; axis++) {
+            m->pos[3 * index + axis] = m->pos[3 * last + axis];
+            m->vel[3 * index + axis] = m->vel[3 * last + axis];
+        }
+        m->sp[index] = m->sp[last];
+    }
+}
 FLUID_API int   fluid_add(void* s, int sp, int n, float cx, float cy, float cz, float r, float vy) {
     return static_cast<Sim*>(s)->add(sp, n, cx, cy, cz, r, vy);
 }
