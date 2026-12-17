@@ -7,7 +7,7 @@
 
 namespace {
 constexpr float PI = 3.14159265358979f;
-constexpr int MAX_SPECIES = 16;
+constexpr int MAX_SPECIES = 32;
 
 struct Reaction { int ra = 0, rb = 0; float prob = 0.f; bool valid = false; };
 

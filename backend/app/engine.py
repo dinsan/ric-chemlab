@@ -80,7 +80,7 @@ class NumpyEngine:
         from scipy.spatial import cKDTree  # noqa: F401
         self.pos = np.zeros((0, 3), np.float32); self.vel = np.zeros((0, 3), np.float32)
         self.sp = np.zeros(0, np.uint8)
-        self.grav = np.ones(16, np.float32); self.visc = np.ones(16, np.float32)
+        self.grav = np.ones(32, np.float32); self.visc = np.ones(32, np.float32)
         self.rx = {}
         self.h, self.s = H_SMOOTH, SPACING
         self.rng = np.random.default_rng(1)
